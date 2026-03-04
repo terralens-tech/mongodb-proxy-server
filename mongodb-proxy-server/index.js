@@ -15,10 +15,6 @@ const PORT = process.env.PORT || 3000;
 
 let cachedClient = null;
 
-/* ------------------------------
-   MongoDB Connection
------------------------------- */
-
 async function getDb() {
 
   if (!cachedClient) {
@@ -32,14 +28,13 @@ async function getDb() {
     await cachedClient.connect();
 
     console.log("Connected to MongoDB Atlas");
+
   }
 
   return cachedClient.db(DB_NAME);
 }
 
-/* ------------------------------
-   Authentication Middleware
------------------------------- */
+/* Authentication */
 
 function authMiddleware(req, res, next) {
 
@@ -48,11 +43,10 @@ function authMiddleware(req, res, next) {
   }
 
   next();
+
 }
 
-/* ------------------------------
-   MongoDB Proxy Endpoint
------------------------------- */
+/* Mongo Proxy */
 
 app.post("/api/mongo", authMiddleware, async (req, res) => {
 
@@ -79,13 +73,7 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
 
     switch (action) {
 
-      /* ------------------------------
-         FIND (Most common operation)
-      ------------------------------ */
-
       case "find": {
-
-        /* Default projection removes heavy GIS fields */
 
         const defaultProjection = {
           geojson_data: 0,
@@ -94,20 +82,16 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
 
         const finalProjection = projection || defaultProjection;
 
-        /* Prevent unlimited query sizes */
-
         let finalLimit = queryLimit || 100;
 
         if (finalLimit > 1000) {
           finalLimit = 1000;
         }
 
-        let cursor = col
-          .find(filter || {}, { projection: finalProjection })
-          .allowDiskUse();
+        let cursor = col.find(filter || {}, { projection: finalProjection });
 
         if (sort) {
-          cursor = cursor.sort(sort);
+          cursor = cursor.sort(sort).allowDiskUse(true);
         }
 
         cursor = cursor.limit(finalLimit);
@@ -116,10 +100,6 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
 
         break;
       }
-
-      /* ------------------------------
-         FIND ONE
-      ------------------------------ */
 
       case "findOne": {
 
@@ -133,39 +113,23 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
         break;
       }
 
-      /* ------------------------------
-         INSERT ONE
-      ------------------------------ */
-
       case "insertOne": {
 
         const r = await col.insertOne(data);
 
-        result = {
-          insertedId: r.insertedId
-        };
+        result = { insertedId: r.insertedId };
 
         break;
       }
-
-      /* ------------------------------
-         INSERT MANY
-      ------------------------------ */
 
       case "insertMany": {
 
         const r = await col.insertMany(data);
 
-        result = {
-          insertedCount: r.insertedCount
-        };
+        result = { insertedCount: r.insertedCount };
 
         break;
       }
-
-      /* ------------------------------
-         UPDATE ONE
-      ------------------------------ */
 
       case "updateOne": {
 
@@ -179,10 +143,6 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
         break;
       }
 
-      /* ------------------------------
-         UPDATE MANY
-      ------------------------------ */
-
       case "updateMany": {
 
         const r = await col.updateMany(filter, { $set: data });
@@ -194,10 +154,6 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
 
         break;
       }
-
-      /* ------------------------------
-         UPSERT ONE
-      ------------------------------ */
 
       case "upsertOne": {
 
@@ -216,32 +172,20 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
         break;
       }
 
-      /* ------------------------------
-         DELETE ONE
-      ------------------------------ */
-
       case "deleteOne": {
 
         const r = await col.deleteOne(filter);
 
-        result = {
-          deletedCount: r.deletedCount
-        };
+        result = { deletedCount: r.deletedCount };
 
         break;
       }
-
-      /* ------------------------------
-         DELETE MANY
-      ------------------------------ */
 
       case "deleteMany": {
 
         const r = await col.deleteMany(filter);
 
-        result = {
-          deletedCount: r.deletedCount
-        };
+        result = { deletedCount: r.deletedCount };
 
         break;
       }
@@ -272,21 +216,13 @@ app.post("/api/mongo", authMiddleware, async (req, res) => {
 
 });
 
-/* ------------------------------
-   Health Check Endpoint
------------------------------- */
+/* Health endpoint */
 
 app.get("/health", (_, res) => {
 
-  res.json({
-    status: "ok"
-  });
+  res.json({ status: "ok" });
 
 });
-
-/* ------------------------------
-   Start Server
------------------------------- */
 
 app.listen(PORT, () => {
 
